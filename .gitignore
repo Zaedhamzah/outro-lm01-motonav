@@ -1,0 +1,22 @@
+# Build & temporary artifacts
+android-app/build/
+android-app/*.apk.idsig
+tests/out/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Local BLE dumps (avoid leaking your watch MAC address publicly)
+ble-toolkit/*_gatt_dump.json
+lm01_gatt_dump.json
