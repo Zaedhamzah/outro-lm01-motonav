@@ -103,20 +103,161 @@ def wf_cyber_grid() -> Image.Image:
     return img
 
 
+def draw_dot_grid(d: ImageDraw.ImageDraw, spacing: int = 12, color=(22, 24, 28)) -> None:
+    for y in range(10, H - 6, spacing):
+        for x in range(10, W - 6, spacing):
+            d.point((x, y), fill=color)
+
+
+def draw_dotted_circle(d: ImageDraw.ImageDraw, cx: int, cy: int, r: int, count: int, dot_r: int, color) -> None:
+    import math
+    for i in range(count):
+        ang = (2 * math.pi * i) / count
+        px = cx + r * math.cos(ang)
+        py = cy + r * math.sin(ang)
+        d.ellipse([px - dot_r, py - dot_r, px + dot_r, py + dot_r], fill=color)
+
+
+def draw_dot_matrix_chevron(d: ImageDraw.ImageDraw, cx: int, cy: int, color, accent_red) -> None:
+    """Draws a crisp Nothing-style dot-matrix navigation arrow."""
+    pattern = [
+        "....X....",
+        "...XXX...",
+        "..XX.XX..",
+        ".XX...XX.",
+        "XX.....XX",
+        "....X....",
+        "....X....",
+        "....R....",
+    ]
+    step = 9
+    ox = cx - (len(pattern[0]) * step) // 2
+    oy = cy - (len(pattern) * step) // 2
+    for r_i, row in enumerate(pattern):
+        for c_i, ch in enumerate(row):
+            if ch == ".":
+                continue
+            px = ox + c_i * step + step // 2
+            py = oy + r_i * step + step // 2
+            col = accent_red if ch == "R" else color
+            d.ellipse([px - 3, py - 3, px + 3, py + 3], fill=col)
+
+
+def wf_nothing_dot_moto() -> Image.Image:
+    """Signature Nothing OS / CMF Watch black dot-matrix with red accent."""
+    img = Image.new("RGB", (W, H), (3, 3, 5))
+    d = ImageDraw.Draw(img)
+    nothing_red = (215, 25, 32)
+    off_white = (238, 240, 244)
+    dim = (72, 76, 84)
+
+    draw_dot_grid(d, spacing=12, color=(20, 22, 26))
+
+    # Top industrial tag + iconic red dot (leaves middle-top clear for watch clock)
+    d.ellipse([18, 18, 28, 28], fill=nothing_red)
+    d.text((35, 16), "NTH // LM-01", font=load_font(12, True), fill=dim)
+    d.text((W - 52, 16), "BT5.4", font=load_font(11, True), fill=dim)
+
+    # Subtle dotted divider below clock zone
+    for x in range(18, W - 18, 8):
+        d.ellipse([x, 118, x + 2, 120], fill=(48, 52, 60))
+
+    # Center dot-matrix navigation chevron inside dotted ring
+    draw_dotted_circle(d, W // 2, 188, 54, 32, 1.8, (55, 58, 66))
+    draw_dot_matrix_chevron(d, W // 2, 188, off_white, nothing_red)
+
+    # Bottom technical pill
+    d.rounded_rectangle([22, 254, W - 22, 280], radius=13, fill=(14, 15, 18), outline=(42, 45, 52), width=1)
+    d.ellipse([34, 264, 40, 270], fill=nothing_red)
+    draw_centered_text(d, 260, "MOTO NAV READY", load_font(11, True), off_white)
+    return img
+
+
+def wf_nothing_radar() -> Image.Image:
+    """CMF Watch Pro inspired concentric dotted radar & red arc."""
+    import math
+    img = Image.new("RGB", (W, H), (2, 2, 4))
+    d = ImageDraw.Draw(img)
+    nothing_red = (215, 25, 32)
+    off_white = (242, 244, 248)
+
+    draw_dot_grid(d, spacing=14, color=(16, 18, 22))
+    cx, cy = W // 2, 194
+
+    # Concentric dotted rings
+    draw_dotted_circle(d, cx, cy, 72, 40, 1.6, (44, 48, 56))
+    draw_dotted_circle(d, cx, cy, 50, 28, 1.6, (76, 80, 90))
+
+    # Red active arc at top-right of radar
+    for deg in range(-70, 20, 6):
+        rad = math.radians(deg)
+        px = cx + 72 * math.cos(rad)
+        py = cy + 72 * math.sin(rad)
+        d.ellipse([px - 2.4, py - 2.4, px + 2.4, py + 2.4], fill=nothing_red)
+
+    # Minimal geometric pointer
+    d.polygon([(cx, cy - 26), (cx + 18, cy + 16), (cx, cy + 6), (cx - 18, cy + 16)], fill=off_white)
+    d.ellipse([cx - 4, cy + 18, cx + 4, cy + 26], fill=nothing_red)
+
+    d.text((18, 16), "CMF // MOTO", font=load_font(11, True), fill=(90, 95, 105))
+    d.ellipse([W - 26, 18, W - 18, 26], fill=nothing_red)
+    draw_centered_text(d, 274, "IP68 · 240x296", load_font(10, False), (84, 88, 96))
+    return img
+
+
+def wf_nothing_minimal_red() -> Image.Image:
+    """Ultra-clean Nothing OS monochrome frame with red status pill."""
+    img = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(img)
+    nothing_red = (215, 25, 32)
+    off_white = (240, 240, 240)
+
+    # Outer fine white dotted border
+    for x in range(14, W - 12, 10):
+        d.point((x, 12), fill=(60, 60, 65))
+        d.point((x, H - 12), fill=(60, 60, 65))
+    for y in range(14, H - 12, 10):
+        d.point((12, y), fill=(60, 60, 65))
+        d.point((W - 12, y), fill=(60, 60, 65))
+
+    # Red accent block at bottom half
+    d.rounded_rectangle([20, 148, W - 20, 268], radius=22, fill=(14, 14, 16), outline=(38, 38, 42), width=1)
+    d.rounded_rectangle([32, 162, 86, 180], radius=9, fill=nothing_red)
+    d.text((40, 164), "LIVE", font=load_font(11, True), fill=(255, 255, 255))
+    d.text((94, 164), "NOTHING STYLE", font=load_font(11, True), fill=(120, 124, 132))
+
+    draw_dot_matrix_chevron(d, W // 2, 224, off_white, nothing_red)
+    return img
+
+
 def generate_watchfaces(out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     faces = [
+        ("wf_nothing_dot_moto_240x296", wf_nothing_dot_moto()),
+        ("wf_nothing_radar_240x296", wf_nothing_radar()),
+        ("wf_nothing_minimal_red_240x296", wf_nothing_minimal_red()),
         ("wf_moto_cockpit_240x296", wf_moto_cockpit()),
         ("wf_beeline_compass_240x296", wf_beeline_compass()),
         ("wf_amber_tachometer_240x296", wf_amber_tachometer()),
         ("wf_cyber_grid_240x296", wf_cyber_grid()),
     ]
 
-    sheet = Image.new("RGB", (W * 4 + 50, H + 20), (10, 14, 20))
+    # Full sheet
+    cols = 4
+    rows = (len(faces) + cols - 1) // cols
+    sheet = Image.new("RGB", (W * cols + (cols + 1) * 10, H * rows + (rows + 1) * 10), (10, 14, 20))
     for i, (name, im) in enumerate(faces):
         im.save(out_dir / f"{name}.png")
-        sheet.paste(im, (10 + i * (W + 10), 10))
+        c = i % cols
+        r = i // cols
+        sheet.paste(im, (10 + c * (W + 10), 10 + r * (H + 10)))
     sheet.save(out_dir / "watchfaces_preview_sheet.png")
+
+    # Dedicated Nothing preview strip (3 variants)
+    nothing_strip = Image.new("RGB", (W * 3 + 40, H + 20), (8, 10, 14))
+    for i in range(3):
+        nothing_strip.paste(faces[i][1], (10 + i * (W + 10), 10))
+    nothing_strip.save(out_dir / "nothing_watchfaces_preview.png")
     print(f"Generated {len(faces)} custom watchfaces in {out_dir}")
 
 
