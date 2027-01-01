@@ -12,6 +12,7 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Built-in BLE 5.4 Recon Scanner to identify the exact chipset & GATT protocol of Outro LM-01.
@@ -38,6 +40,7 @@ public class BleReconActivity extends Activity {
     private static final int REQ_BLE_PERMS = 201;
     private static final long SCAN_TIMEOUT_MS = 10000L;
 
+    private BluetoothManager btManager;
     private BluetoothAdapter btAdapter;
     private BluetoothLeScanner leScanner;
     private BluetoothGatt activeGatt;
@@ -82,7 +85,7 @@ public class BleReconActivity extends Activity {
             runOnUiThread(() -> {
                 isScanning = false;
                 btnScan.setText("Scan Ulang BLE");
-                tvStatus.setText("Scan gagal (error " + errorCode + ")");
+                tvStatus.setText("Scan gagal (error " + errorCode + "). Coba aktifkan Lokasi/GPS.");
             });
         }
     };
@@ -109,9 +112,9 @@ public class BleReconActivity extends Activity {
         listAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, displayRows);
         lvDevices.setAdapter(listAdapter);
 
-        BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
-        if (bm != null) {
-            btAdapter = bm.getAdapter();
+        btManager = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+        if (btManager != null) {
+            btAdapter = btManager.getAdapter();
         }
 
         btnBack.setOnClickListener(v -> finish());
@@ -132,6 +135,50 @@ public class BleReconActivity extends Activity {
                 connectAndDump(dev);
             }
         });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_BLE_PERMS) {
+            if (hasBlePermissions()) {
+                startScanWithPerms();
+            } else {
+                tvStatus.setText("Izin Bluetooth/Lokasi ditolak. Berikan izin di Info Aplikasi.");
+            }
+        }
+    }
+
+    private void addPreknownDevices() {
+        try {
+            if (btManager != null) {
+                List<BluetoothDevice> connected = btManager.getConnectedDevices(BluetoothProfile.GATT);
+                for (BluetoothDevice dev : connected) {
+                    String addr = dev.getAddress();
+                    if (!foundDevices.containsKey(addr)) {
+                        String name = dev.getName() != null ? dev.getName() : "(connected)";
+                        foundDevices.put(addr, dev);
+                        displayRows.add(name + " [TERHUBUNG]\n" + addr + "  |  GATT Aktif");
+                    }
+                }
+            }
+            if (btAdapter != null) {
+                Set<BluetoothDevice> bonded = btAdapter.getBondedDevices();
+                if (bonded != null) {
+                    for (BluetoothDevice dev : bonded) {
+                        String addr = dev.getAddress();
+                        if (!foundDevices.containsKey(addr)) {
+                            String name = dev.getName() != null ? dev.getName() : "(paired)";
+                            if (isLikelyWatch(name) || dev.getType() != BluetoothDevice.DEVICE_TYPE_CLASSIC) {
+                                foundDevices.put(addr, dev);
+                                displayRows.add(name + " [PAIRED]\n" + addr + "  |  Tap untuk dump");
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (SecurityException ignored) {
+        }
     }
 
     private void startScanWithPerms() {
@@ -155,7 +202,9 @@ public class BleReconActivity extends Activity {
 
         foundDevices.clear();
         displayRows.clear();
+        addPreknownDevices();
         listAdapter.notifyDataSetChanged();
+
         leScanner = btAdapter.getBluetoothLeScanner();
         if (leScanner == null) {
             tvStatus.setText("BLE scanner tidak tersedia di perangkat ini.");
@@ -165,8 +214,11 @@ public class BleReconActivity extends Activity {
         try {
             isScanning = true;
             btnScan.setText("Stop Scan");
-            tvStatus.setText("Mencari smartwatch BLE di sekitar (10 detik)...");
-            leScanner.startScan(scanCallback);
+            tvStatus.setText("Scanning BLE (10 dtk)... Jika LM-01 tak muncul, putuskan dulu dari app bawaan & aktifkan GPS.");
+            ScanSettings settings = new ScanSettings.Builder()
+                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                    .build();
+            leScanner.startScan(null, settings, scanCallback);
             handler.postDelayed(this::stopScan, SCAN_TIMEOUT_MS);
         } catch (SecurityException e) {
             tvStatus.setText("Izin Bluetooth ditolak: " + e.getMessage());
@@ -185,7 +237,7 @@ public class BleReconActivity extends Activity {
         } catch (SecurityException ignored) {
         }
         btnScan.setText("Scan Ulang BLE");
-        tvStatus.setText("Ditemukan " + foundDevices.size() + " perangkat. Tap Outro LM-01 untuk dump GATT.");
+        tvStatus.setText("Ditemukan " + foundDevices.size() + " perangkat. Tap Outro LM-01 (atau perangkat [PAIRED]) untuk dump GATT.");
     }
 
     private void connectAndDump(BluetoothDevice device) {
